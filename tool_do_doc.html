@@ -7,54 +7,84 @@
 <style>
 :root{--bg:#fff;--fg:#1f2328;--mut:#6b7280;--card:#f3f4f6;--bd:#d1d5db;--map:#eef1ee}
 @media (prefers-color-scheme:dark){:root{--bg:#15171a;--fg:#e8eaed;--mut:#9aa0a6;--card:#202327;--bd:#3c4043;--map:#1c1f1c}}
-*{box-sizing:border-box}html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif}
-header{display:flex;gap:6px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
-header b{flex:1;min-width:90px}
-button,select,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
-button{cursor:pointer}
-#bar{height:6px;background:var(--card)}#bar i{display:block;height:100%;width:0;background:#1e9e52}
-#prog{padding:4px 8px;font-size:13px;color:var(--mut)}
-#todo{padding:0 8px 4px;display:flex;gap:4px;flex-wrap:wrap;max-height:64px;overflow:auto}#todo button{padding:2px 8px;font-size:12px}
-#mapw{flex:1;min-height:180px;position:relative;background:var(--map)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{height:100%;margin:0}
+body{height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;padding-top:env(safe-area-inset-top,0px);overscroll-behavior:none}
+header{display:flex;gap:6px;align-items:center;padding:6px 8px}
+header b{white-space:nowrap}
+button,select,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;min-height:44px}
+button{cursor:pointer}button:active{filter:brightness(.85)}button:disabled{opacity:.6}
+.ic{width:44px;padding:0;font-size:18px}
+#pick{flex:1;min-width:0}
+#bar{height:5px;background:var(--card)}#bar i{display:block;height:100%;width:0;background:#1e9e52}
+#prog{padding:3px 8px;font-size:12px;color:var(--mut)}
+#todo{padding:0 8px 4px;display:flex;gap:4px;overflow-x:auto;white-space:nowrap;flex-shrink:0}#todo button{padding:0 10px;min-height:32px;font-size:13px;flex:0 0 auto}
+#wrap{flex:1;display:flex;flex-direction:column;min-height:0}
+#mapw{flex:1;min-height:120px;position:relative;background:var(--map)}
 svg{width:100%;height:100%;touch-action:none;display:block}
 svg.cut{cursor:crosshair}
 .ln{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.hit{fill:none;stroke:transparent;stroke-width:26;vector-effect:non-scaling-stroke}
+.hit{fill:none;stroke:transparent;stroke-width:30;vector-effect:non-scaling-stroke}
 .sel .ln{stroke-width:8}
 #zm{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
-#zm button{width:40px;height:40px;padding:0;font-size:20px}
-#card{padding:8px;border-top:1px solid var(--bd);max-height:55vh;overflow:auto;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
-.row{display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap}.row>*{min-width:0}
-#ang{width:110px}#note{flex:1}
-.big{flex:1;font-size:20px;font-weight:700;padding:14px;color:#fff;border:0;background:#1e9e52}
-#live{background:var(--card);border-radius:10px;padding:6px 12px;text-align:center;flex:1;min-width:120px}
-#lv{font-size:40px;font-weight:700;line-height:1.1}
-.m{display:flex;gap:6px;font-size:13px;padding:2px 0;border-bottom:1px dashed var(--bd);align-items:center}
-.m span{flex:1}.m button{padding:0 8px}
+#zm button{width:44px;height:44px;padding:0;font-size:20px}
+#card{padding:8px;border-top:1px solid var(--bd);max-height:48vh;overflow:auto;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+@media (orientation:landscape) and (max-height:560px){#wrap{flex-direction:row}#card{width:46%;max-height:none;border-top:0;border-left:1px solid var(--bd)}}
+.row{display:flex;gap:6px;align-items:center;margin:6px 0}.row>*{min-width:0}.row>button{flex:1}
+.pri{background:#1e9e52;color:#fff;border:0;font-size:22px;font-weight:700;min-height:64px}
 .mut{color:var(--mut);font-size:13px}
-#toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);background:#d93025;color:#fff;font-weight:600;box-shadow:0 2px 12px #0009;padding:8px 14px;border-radius:20px;display:none;z-index:9;max-width:90%;text-align:center}
+.m{display:flex;gap:6px;font-size:14px;padding:4px 0;border-bottom:1px dashed var(--bd);align-items:center}
+.m span{flex:1}.m button{min-height:36px;padding:0 12px}
+summary{padding:8px 0;cursor:pointer}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#d93025;color:#fff;font-weight:600;box-shadow:0 2px 12px #0009;padding:10px 16px;border-radius:20px;display:none;z-index:40;max-width:90%;text-align:center}
 dialog{border:1px solid var(--bd);border-radius:12px;background:var(--bg);color:var(--fg);max-width:420px;width:92%}
 dialog input{width:100%;margin:4px 0 8px}
+#mz{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));padding-top:calc(10px + env(safe-area-inset-top,0px));gap:8px}
+#mz[hidden]{display:none}
+.mzt{display:flex;gap:8px;align-items:center}.mzt b{font-size:20px}.mzt span{flex:1}
+.mzb{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0}
+#mzl{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
+#mzv{font-size:min(30vmin,150px);font-weight:800;line-height:1}
+#mzs{font-size:18px;margin-top:6px;text-align:center}
+#mzc{display:flex;flex-direction:column;gap:8px;justify-content:flex-end}
+#mzgo{font-size:24px;min-height:max(72px,16vmin)}
+#mzhint{font-size:13px;color:var(--mut)}
+@media (orientation:landscape) and (max-height:560px){.mzb{flex-direction:row}#mzl,#mzc{flex:1}#mzc{justify-content:center}}
 </style>
 </head>
 <body>
 <header>
-  <b>UNF-MAP · Độ dốc</b>
+  <b>Đo dốc</b>
   <select id="pick" aria-label="Chọn đoạn"></select>
-  <button id="near" title="Đoạn gần tôi nhất">📍 Gần tôi</button>
-  <button id="syn">⟳</button>
-  <button id="cfg">⚙</button>
+  <button id="near" class="ic" title="Đoạn gần tôi nhất">📍</button>
+  <button id="syn" class="ic">⟳</button>
+  <button id="cfg" class="ic">⚙</button>
 </header>
 <div id="bar"><i></i></div>
 <div id="prog"></div>
 <div id="todo"></div>
-<div id="mapw">
-  <svg id="svg" xmlns="http://www.w3.org/2000/svg"><g id="g"></g><g id="ov"></g></svg>
-  <div id="zm"><button id="zi">+</button><button id="zo">−</button><button id="zf">⤢</button></div>
+<div id="wrap">
+  <div id="mapw">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg"><g id="g"></g><g id="ov"></g></svg>
+    <div id="zm"><button id="zi">+</button><button id="zo">−</button><button id="zf">⤢</button></div>
+  </div>
+  <div id="card"></div>
 </div>
-<div id="card"></div>
 <div id="toast"></div>
+
+<div id="mz" hidden>
+  <div class="mzt"><b id="mzid"></b><span id="mzn" class="mut"></span><button id="mzx">✕ Đóng</button></div>
+  <div class="mzb">
+    <div id="mzl"><div id="mzv">--.-°</div><div id="mzs" class="mut"></div></div>
+    <div id="mzc">
+      <div id="mzhint"></div>
+      <button id="mzrot"></button>
+      <button id="mzmode"></button>
+      <div class="row" style="margin:0"><button id="mzcal">Cân 0°</button><label style="flex:1;display:flex;gap:6px;align-items:center"><input type="checkbox" id="mzt" checked style="width:22px;height:22px;min-height:0"> Hẹn giờ 3 giây</label></div>
+      <input id="mzang" inputmode="decimal" placeholder="Không có cảm biến? Nhập tay (°)" autocomplete="off">
+      <button id="mzgo" class="pri">✔ ĐO</button>
+    </div>
+  </div>
+</div>
 
 <dialog id="dlg">
   <h3 style="margin-top:0">Cài đặt</h3>
@@ -81,10 +111,10 @@ const COL = {chua_do:'#9aa0a6', thieu:'#f2b705', dat:'#1e9e52', lech_lon:'#d9302
 const TXT = {chua_do:'chưa đo', thieu:'thiếu lần đo', dat:'đạt', lech_lon:'lệch lớn'};
 
 let geo = EMBED || LS('geo'), luot = LS('luot') || [], loai = LS('loai') || {}, tq = LS('tq') || {};
-let cuts = LS('cuts') || {}, cq = LS('cq') || {}, fl = LS('fl') || {}, off = LS('off') || 0;
+let cuts = LS('cuts') || {}, cq = LS('cq') || {}, fl = LS('fl') || {};
 let API = API_URL || LS('api') || '', pw = LS('pw') || '';
 let routes = [], rmap = {}, segs = [], smap = {}, S = {}, sel = null, selR = null, cutMode = false;
-let vb = {x:0, y:0, w:100, h:100}, busy = false, syncMsg = '';
+let cardMin = false, vb = {x:0, y:0, w:100, h:100}, busy = false, syncMsg = '';
 
 const save = () => { SV('luot', luot); SV('loai', loai); SV('tq', tq); SV('cuts', cuts); SV('cq', cq); SV('fl', fl); };
 const sg = l => l.chieu === 'len' ? l.goc_do : -l.goc_do;
@@ -255,7 +285,7 @@ const mid = () => { const r = svg.getBoundingClientRect(); return [r.left + r.wi
 $('#zi').onclick = () => zoom(1 / 1.4, ...mid());
 $('#zo').onclick = () => zoom(1.4, ...mid());
 $('#zf').onclick = fit;
-addEventListener('resize', setVB);
+addEventListener('resize', setVB); new ResizeObserver(setVB).observe($('#mapw'));
 
 /* ---------- Chọn đoạn ---------- */
 function select(id, pan) {
@@ -266,85 +296,111 @@ function select(id, pan) {
 }
 $('#pick').onchange = e => select(e.target.value, true);
 
-/* ---------- Cảm biến nghiêng ---------- */
-let buf = [], sensorOn = false, lastShow = 0;
-function onOri(e) {
-  if (e.beta == null || e.gamma == null) return;
-  const b = e.beta * Math.PI / 180, g2 = e.gamma * Math.PI / 180;
-  const t = Math.acos(Math.max(-1, Math.min(1, Math.cos(b) * Math.cos(g2)))) * 180 / Math.PI, now = Date.now();
-  buf.push([now, t]); while (buf.length && now - buf[0][0] > 1000) buf.shift();
-  if (!sensorOn) { sensorOn = true; if (!cutMode) card(); }
-  showTilt();
+/* ---------- Cảm biến (gia tốc kế) ---------- */
+const mz = $('#mz'); let mode = LS('mode') || 'canh', offs = LS('offs') || {canh:0, lung:0}, buf = [], sensorOn = false, lastShow = 0, cdT = null, wl = null;
+const GO = '✔ ĐO';
+function onMot(e) {
+  const a = e.accelerationIncludingGravity; if (!a || a.x == null || a.y == null || a.z == null) return;
+  const now = Date.now(); buf.push([now, a.x, a.y, a.z]); while (buf.length && now - buf[0][0] > 1000) buf.shift();
+  sensorOn = true; showTilt();
 }
+/* cạnh bên: trục dài của máy (y) song song mặt đường → góc = asin(gy/g). lưng máy: góc giữa pháp tuyến màn hình và phương thẳng đứng */
+function angF(x, y, z) { const m = Math.hypot(x, y, z) || 1; return mode === 'canh' ? Math.asin(Math.max(-1, Math.min(1, y / m))) * 180 / Math.PI : Math.atan2(Math.hypot(x, y), Math.abs(z)) * 180 / Math.PI; }
 function tilt() {
-  if (!sensorOn || buf.length < 5 || Date.now() - buf[buf.length - 1][0] > 1500) return null;
-  const v = buf.map(x => x[1]), m = v.reduce((a, b) => a + b) / v.length;
-  return {m, sd: Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length)};
+  if (!sensorOn || buf.length < 8 || Date.now() - buf[buf.length - 1][0] > 1500) return null;
+  const n = buf.length; let sx = 0, sy = 0, sz = 0; buf.forEach(q => { sx += q[1]; sy += q[2]; sz += q[3]; });
+  const raw = Math.abs(angF(sx / n, sy / n, sz / n)), v = buf.map(q => angF(q[1], q[2], q[3])), mu = v.reduce((p, q) => p + q) / n;
+  return {raw, sd: Math.sqrt(v.reduce((p, q) => p + (q - mu) ** 2, 0) / n)};
 }
+const val = t => Math.max(0, t.raw - offs[mode]);
 function showTilt() {
-  const now = Date.now(); if (now - lastShow < 150) return; lastShow = now;
-  const lv = $('#lv'); if (!lv) return; const t = tilt();
-  if (!t) { lv.textContent = '--.-°'; $('#stab').textContent = 'Chưa có tín hiệu'; return; }
-  lv.textContent = Math.max(0, t.m - off).toFixed(1) + '°';
-  $('#stab').textContent = t.sd > 0.3 ? 'Giữ yên máy…' : '✔ ổn định';
+  const now = Date.now(); if (mz.hidden || now - lastShow < 120) return; lastShow = now;
+  const t = tilt(), v = $('#mzv');
+  if (!t) { v.textContent = '--.-°'; v.style.color = ''; $('#mzs').textContent = sensorOn ? 'Đang thu dữ liệu…' : 'Chưa có tín hiệu cảm biến – nhập tay bên dưới'; return; }
+  v.textContent = val(t).toFixed(1) + '°'; const ok = t.sd <= 0.3; v.style.color = ok ? '#1e9e52' : ''; $('#mzs').textContent = ok ? '✔ ổn định' : 'Giữ yên máy…';
 }
 async function enableSensor() {
+  if (sensorOn) return;
   try {
-    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-      if (await DeviceOrientationEvent.requestPermission() !== 'granted') return toast('Chưa được cấp quyền cảm biến');
-    }
-    removeEventListener('deviceorientation', onOri); addEventListener('deviceorientation', onOri);
-    setTimeout(() => { if (!sensorOn) toast('Thiết bị không có cảm biến – hãy nhập tay'); }, 2000);
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function' && await DeviceMotionEvent.requestPermission() !== 'granted') return toast('Chưa được cấp quyền cảm biến');
+    removeEventListener('devicemotion', onMot); addEventListener('devicemotion', onMot);
+    setTimeout(() => { if (!sensorOn) toast('Không nhận được cảm biến – hãy nhập tay (cần HTTPS)'); }, 2500);
   } catch (e) { toast('Không bật được cảm biến'); }
 }
-setInterval(showTilt, 300);
+setInterval(showTilt, 250);
+
+/* ---------- Màn hình đo ---------- */
+function openMz() {
+  if (!smap[sel]) return; mz.hidden = false; enableSensor(); mzRender();
+  try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w => wl = w).catch(() => {}); } catch (e) {}
+}
+function closeMz() { mz.hidden = true; clearInterval(cdT); cdT = null; $('#mzgo').disabled = false; $('#mzgo').textContent = GO; if (wl) { wl.release(); wl = null; } refresh(); }
+function mzRender() {
+  const s = smap[sel]; if (!s) return closeMz(); const st = S[s.id];
+  $('#mzid').textContent = s.id; $('#mzn').textContent = `${st.n}/${MIN_N} lần` + (st.n ? ` · ${fmt(st.med)}°` : '');
+  $('#mzrot').textContent = `⟲ Dốc lên về phía ${flipOf(s) ? 'ĐẦU' : 'CUỐI'} đoạn (xem mũi tên xanh)`;
+  $('#mzmode').textContent = mode === 'canh' ? 'Đo bằng: CẠNH BÊN máy ⇄' : 'Đo bằng: LƯNG máy ⇄';
+  $('#mzhint').textContent = mode === 'canh' ? 'Đặt máy nằm nghiêng, cạnh trái (hoặc phải) áp xuống mặt đường, dọc theo hướng tuyến, màn hình quay về phía bạn. Bấm ĐO rồi buông tay.' : 'Đặt lưng máy áp phẳng xuống mặt đường (camera nhô có thể làm lệch). Bấm ĐO rồi buông tay.';
+  showTilt();
+}
+function rotate() { const s = smap[sel]; if (!s) return; fl[s.id] = !flipOf(s); save(); drawOv(); if (!mz.hidden) mzRender(); toast('Đã xoay: mũi tên chỉ hướng đi lên dốc'); }
+function arm() {
+  if (cdT) return;
+  if ($('#mzang').value.trim() || !$('#mzt').checked) return capture();
+  let n = 3; const b = $('#mzgo'); b.disabled = true; b.textContent = '⏳ ' + n + '…';
+  cdT = setInterval(() => { n--; if (n > 0) { b.textContent = '⏳ ' + n + '…'; if (navigator.vibrate) navigator.vibrate(15); } else { clearInterval(cdT); cdT = null; b.disabled = false; b.textContent = GO; capture(); } }, 1000);
+}
+function capture() {
+  const s = smap[sel]; if (!s) return; let a; const m = $('#mzang').value.trim();
+  if (m) a = parseFloat(m.replace(',', '.'));
+  else { const t = tilt(); if (!t) return toast('Chưa có tín hiệu cảm biến'); if (t.sd > 1) return toast('Máy đang rung – hãy giữ yên rồi đo lại'); a = val(t); }
+  if (!(a >= 0 && a <= 45)) return toast('Góc phải từ 0 đến 45°');
+  const f = flipOf(s); fl[s.id] = f;
+  luot.push({id_luot: uid(), thoi_gian: new Date().toISOString(), id_duong: s.rid, id_doan: s.id, goc_do: Math.round(a * 10) / 10, chieu: f ? 'xuong' : 'len', vi_tri: '', nguoi_do: '', ghi_chu: '', da_xoa: false, sync: false, dsync: false});
+  $('#mzang').value = ''; save(); refresh(); mzRender(); sync(); if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+  toast('Đã lưu ' + a.toFixed(1) + '°'); $('#toast').style.background = '#1e9e52';
+}
+$('#mzx').onclick = closeMz; $('#mzrot').onclick = rotate; $('#mzgo').onclick = arm;
+$('#mzmode').onclick = () => { mode = mode === 'canh' ? 'lung' : 'canh'; SV('mode', mode); mzRender(); };
+$('#mzcal').onclick = () => { const t = tilt(); if (!t) return toast('Chưa có tín hiệu cảm biến'); if (t.raw > 5) return toast('Máy chưa nằm trên mặt phẳng ngang (lệch ' + t.raw.toFixed(1) + '°)'); offs[mode] = t.raw; SV('offs', offs); toast('Đã cân 0° (bù ' + t.raw.toFixed(1) + '°)'); $('#toast').style.background = '#1e9e52'; };
+function nextSeg() {
+  const i = segs.findIndex(s => s.id === sel);
+  for (let k = 1; k <= segs.length; k++) { const s = segs[(i + k) % segs.length]; if (S[s.id].st !== 'dat') return select(s.id, true); }
+  toast('Tất cả các đoạn đã đạt 🎉');
+}
 
 /* ---------- Thẻ đoạn ---------- */
 function card() {
   const c = $('#card');
-  if (cutMode) return cutCard(c);
+  if (cutMode) { c.style.display = ''; return cutCard(c); }
   const s = smap[sel];
-  if (!s) { c.innerHTML = '<span class="mut">Chạm vào một đoạn trên bản đồ hoặc chọn trong danh sách.</span>'; return; }
+  c.style.display = s ? '' : 'none';
+  if (!s) return;
   const r = rmap[s.rid], st = S[s.id], lo = loai[r.id] || 'di_bo', split = (cuts[r.id] || []).length > 0;
   const ms = luot.filter(l => sid(l) === s.id && !l.da_xoa).sort((a, b) => a.thoi_gian < b.thoi_gian ? 1 : -1);
-  c.innerHTML = `
-  <div class="row"><b style="font-size:18px">${s.id}</b>
-    <span class="mut" style="flex:1">${r.ten ? r.ten + ' · ' : ''}${Math.round(s.len)} m${split ? ` (${Math.round(s.a)}–${Math.round(s.b)} m)` : ''}</span>
-    <button id="ct">${lo === 'di_bo' ? '🚶 đi bộ' : '🚗 hỗn hợp'}</button></div>
-  <div class="row"><button id="rot">⟲ Xoay chiều</button><button id="cutb">✂ Chia đoạn</button></div>
-  <div style="font-weight:600;color:${COL[st.st]}">${TXT[st.st]} · ${st.n} lần${st.n ? ` · độ dốc ${fmt(st.med)}° · lệch ${st.sp}°` : ''}</div>
-  <div class="mut">Mũi tên xanh = hướng ĐI LÊN dốc. Sai thì bấm ⟲ Xoay chiều. Đặt máy nằm phẳng, màn hình hướng lên, trên mặt đường (hoặc thanh thẳng).</div>
-  <div class="row"><div id="live"><div id="lv">--.-°</div><div id="stab" class="mut"></div></div>
-    <div style="display:flex;flex-direction:column;gap:6px;flex:1">
-      ${sensorOn ? '' : '<button id="sens">📱 Bật cảm biến</button>'}
-      <button id="cal">Cân 0° (máy nằm trên mặt phẳng ngang)</button>
-      <input id="ang" inputmode="decimal" placeholder="hoặc nhập tay (°)" autocomplete="off" style="width:100%"></div></div>
-  <div class="row"><button class="big" id="okb">✔ OK · LẤY SỐ ĐO</button></div>
-  <div class="row"><select id="pos"><option value="">Vị trí</option><option value="dau">Đầu</option><option value="giua">Giữa</option><option value="cuoi">Cuối</option></select><input id="note" placeholder="Ghi chú (tùy chọn)"></div>
-  <div id="cl">${ms.map(l => `<div class="m"><span>${l.thoi_gian.slice(5, 16).replace('T', ' ')} · <b>${fmt(sg(l))}°</b> ${l.vi_tri || ''} ${l.ghi_chu ? '· ' + l.ghi_chu : ''} ${l.sync ? '' : '⏳'}</span><button data-del="${l.id_luot}">✕</button></div>`).join('')}</div>`;
-  $('#ct').onclick = () => { const v = lo === 'di_bo' ? 'hon_hop' : 'di_bo'; loai[r.id] = v; tq[r.id] = v; save(); card(); sync(); };
-  $('#rot').onclick = () => { fl[s.id] = !flipOf(s); save(); drawOv(); toast('Đã xoay mũi tên (hướng đi lên)'); };
-  $('#cutb').onclick = () => { cutMode = true; svg.classList.add('cut'); card(); drawOv(); };
-  $('#okb').onclick = measure;
-  $('#cal').onclick = () => { const t = tilt(); if (!t) return toast('Chưa có tín hiệu cảm biến'); if (t.m > 5) return toast('Máy chưa nằm phẳng (lệch ' + t.m.toFixed(1) + '°)'); off = t.m; SV('off', off); toast('Đã cân 0° (bù ' + off.toFixed(1) + '°)'); };
-  if ($('#sens')) $('#sens').onclick = enableSensor;
-  c.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const l = luot.find(x => x.id_luot === b.dataset.del); if (l) { l.da_xoa = true; l.dsync = false; save(); refresh(); sync(); } });
-  showTilt();
-}
-function measure() {
-  const s = smap[sel]; if (!s) return; let a; const m = $('#ang').value.trim();
-  if (m) a = parseFloat(m.replace(',', '.'));
-  else {
-    const t = tilt();
-    if (!t) return toast('Chưa có tín hiệu cảm biến – bấm "Bật cảm biến" hoặc nhập tay');
-    if (t.sd > 1) return toast('Máy đang rung – giữ yên rồi bấm lại');
-    a = Math.max(0, t.m - off);
+  const wireTop = () => { if ($('#cmin')) $('#cmin').onclick = () => { cardMin = !cardMin; card(); }; if ($('#cx')) $('#cx').onclick = () => select(null, false); };
+  if (cardMin) {
+    c.innerHTML = `<div class="row" style="margin:0"><b style="font-size:18px">${s.id}</b><span class="mut" style="flex:1">${st.n}/${MIN_N} lần · ${TXT[st.st]}</span>
+      <button class="pri" id="measb" style="flex:0 0 auto;min-height:48px;font-size:16px;padding:0 14px">📏 ĐO</button><button id="cmin" class="ic" title="Mở rộng">▴</button><button id="cx" class="ic" title="Đóng">✕</button></div>`;
+    $('#measb').onclick = openMz; wireTop(); return;
   }
-  if (!(a >= 0 && a <= 45)) { bad('#ang'); return toast('Góc phải từ 0 đến 45°'); }
-  const f = flipOf(s); fl[s.id] = f;
-  luot.push({id_luot: uid(), thoi_gian: new Date().toISOString(), id_duong: s.rid, id_doan: s.id, goc_do: Math.round(a * 10) / 10, chieu: f ? 'xuong' : 'len', vi_tri: $('#pos').value, nguoi_do: '', ghi_chu: $('#note').value.trim(), da_xoa: false, sync: false, dsync: false});
-  save(); refresh(); sync(); if (navigator.vibrate) navigator.vibrate(30);
-  toast('Đã lưu ' + a.toFixed(1) + '°');
+  c.innerHTML = `
+  <div class="row" style="margin-top:0"><b style="font-size:20px">${s.id}</b>
+    <span class="mut" style="flex:1">${r.ten ? r.ten + ' · ' : ''}${Math.round(s.len)} m${split ? ` (${Math.round(s.a)}–${Math.round(s.b)} m)` : ''}</span>
+    <b style="color:${COL[st.st]}">${TXT[st.st]}</b><button id="cmin" class="ic" title="Thu gọn">▾</button><button id="cx" class="ic" title="Đóng">✕</button></div>
+  <div>${st.n}/${MIN_N} lần${st.n ? ` · dốc <b>${fmt(st.med)}°</b> · lệch ${st.sp}°` : ''}</div>
+  <div class="row"><button class="pri" id="measb">📏 ĐO ĐỘ DỐC</button></div>
+  <div class="row"><button id="rot">⟲ Xoay chiều</button><button id="nextb">Đoạn kế ▶</button></div>
+  <div class="row"><button id="cutb">✂ Chia đoạn</button><button id="ct">${lo === 'di_bo' ? '🚶 Đi bộ' : '🚗 Hỗn hợp'}</button></div>
+  <div class="mut">Mũi tên xanh trên bản đồ = hướng ĐI LÊN dốc. Sai thì bấm ⟲ Xoay chiều.</div>
+  ${ms.length ? `<details><summary>Các lần đo (${ms.length})</summary>${ms.map(l => `<div class="m"><span>${l.thoi_gian.slice(5, 16).replace('T', ' ')} · <b>${fmt(sg(l))}°</b> ${l.sync ? '' : '⏳'}</span><button data-del="${l.id_luot}">✕</button></div>`).join('')}</details>` : ''}`;
+  $('#measb').onclick = openMz; $('#rot').onclick = rotate; $('#nextb').onclick = nextSeg; wireTop();
+  $('#cutb').onclick = () => { cutMode = true; svg.classList.add('cut'); card(); drawOv(); };
+  $('#ct').onclick = () => { const v = lo === 'di_bo' ? 'hon_hop' : 'di_bo'; loai[r.id] = v; tq[r.id] = v; save(); card(); sync(); };
+  c.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    if (b.dataset.arm) { const l = luot.find(x => x.id_luot === b.dataset.del); if (l) { l.da_xoa = true; l.dsync = false; save(); refresh(); sync(); } return; }
+    b.dataset.arm = 1; b.textContent = 'Xóa?'; b.style.background = '#d93025'; b.style.color = '#fff'; setTimeout(() => { if (b.isConnected) { delete b.dataset.arm; b.textContent = '✕'; b.style.background = b.style.color = ''; } }, 2500);
+  });
 }
 
 /* ---------- Chia đoạn ---------- */
@@ -450,10 +506,10 @@ $('#ok').onclick = () => { API = $('#api').value.trim(); pw = $('#pw').value; SV
 $('#gf').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { geo = JSON.parse(t); SV('geo', geo); start(); $('#dlg').close(); toast('Đã nạp dữ liệu tuyến'); } catch (x) { toast('File GeoJSON không hợp lệ'); } }); };
 
 function bad(s) { const e = $(s); if (!e) return; e.style.outline = '2px solid #d93025'; e.focus(); setTimeout(() => e.style.outline = '', 2500); }
-let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(tt); tt = setTimeout(() => t.style.display = 'none', 3000); }
+let tt; function toast(m) { const t = $('#toast'); t.style.background = '#d93025'; t.textContent = m; t.style.display = 'block'; clearTimeout(tt); tt = setTimeout(() => t.style.display = 'none', 3000); }
 
 function start() { parse(); refresh(); fit(); sync(); }
-if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission !== 'function') addEventListener('deviceorientation', onOri);
+if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission !== 'function') addEventListener('devicemotion', onMot);
 if (geo) start(); else { $('#card').innerHTML = '<b>Chưa có dữ liệu tuyến.</b> Mở ⚙ và nạp paths.geojson (hoặc dán vào hằng EMBED trong file).'; }
 </script>
 </body>
