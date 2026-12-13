@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>UNF-MAP · Đo độ dốc</title>
+<style>
+:root{--bg:#fff;--fg:#1f2328;--mut:#6b7280;--card:#f3f4f6;--bd:#d1d5db;--map:#eef1ee}
+@media (prefers-color-scheme:dark){:root{--bg:#15171a;--fg:#e8eaed;--mut:#9aa0a6;--card:#202327;--bd:#3c4043;--map:#1c1f1c}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif}
+header{display:flex;gap:6px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+header b{flex:1;min-width:90px}
+button,select,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}
+#bar{height:6px;background:var(--card)}#bar i{display:block;height:100%;width:0;background:#1e9e52}
+#prog{padding:4px 8px;font-size:13px;color:var(--mut)}
+#todo{padding:0 8px 4px;display:flex;gap:4px;flex-wrap:wrap;max-height:64px;overflow:auto}#todo button{padding:2px 8px;font-size:12px}
+#mapw{flex:1;min-height:180px;position:relative;background:var(--map)}
+svg{width:100%;height:100%;touch-action:none;display:block}
+svg.cut{cursor:crosshair}
+.ln{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.hit{fill:none;stroke:transparent;stroke-width:26;vector-effect:non-scaling-stroke}
+.sel .ln{stroke-width:8}
+#zm{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+#zm button{width:40px;height:40px;padding:0;font-size:20px}
+#card{padding:8px;border-top:1px solid var(--bd);max-height:55vh;overflow:auto;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+.row{display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap}.row>*{min-width:0}
+#ang{width:110px}#note{flex:1}
+.big{flex:1;font-size:20px;font-weight:700;padding:14px;color:#fff;border:0;background:#1e9e52}
+#live{background:var(--card);border-radius:10px;padding:6px 12px;text-align:center;flex:1;min-width:120px}
+#lv{font-size:40px;font-weight:700;line-height:1.1}
+.m{display:flex;gap:6px;font-size:13px;padding:2px 0;border-bottom:1px dashed var(--bd);align-items:center}
+.m span{flex:1}.m button{padding:0 8px}
+.mut{color:var(--mut);font-size:13px}
+#toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);background:#d93025;color:#fff;font-weight:600;box-shadow:0 2px 12px #0009;padding:8px 14px;border-radius:20px;display:none;z-index:9;max-width:90%;text-align:center}
+dialog{border:1px solid var(--bd);border-radius:12px;background:var(--bg);color:var(--fg);max-width:420px;width:92%}
+dialog input{width:100%;margin:4px 0 8px}
+</style>
+</head>
+<body>
+<header>
+  <b>UNF-MAP · Độ dốc</b>
+  <select id="pick" aria-label="Chọn đoạn"></select>
+  <button id="near" title="Đoạn gần tôi nhất">📍 Gần tôi</button>
+  <button id="syn">⟳</button>
+  <button id="cfg">⚙</button>
+</header>
+<div id="bar"><i></i></div>
+<div id="prog"></div>
+<div id="todo"></div>
+<div id="mapw">
+  <svg id="svg" xmlns="http://www.w3.org/2000/svg"><g id="g"></g><g id="ov"></g></svg>
+  <div id="zm"><button id="zi">+</button><button id="zo">−</button><button id="zf">⤢</button></div>
+</div>
+<div id="card"></div>
+<div id="toast"></div>
+
+<dialog id="dlg">
+  <h3 style="margin-top:0">Cài đặt</h3>
+  <label class="mut">URL Apps Script Web App</label><input id="api" placeholder="https://script.google.com/macros/s/.../exec">
+  <label class="mut">Mật khẩu người đo</label><input id="pw" type="password">
+  <label class="mut">Nạp paths.geojson (chỉ khi chưa nhúng sẵn)</label><input id="gf" type="file" accept=".json,.geojson">
+  <div class="row">
+    <button id="x1">CSV tuyến</button><button id="x4">CSV đoạn</button><button id="x2">CSV lượt đo</button><button id="x3">CSV sheet tuyen</button>
+  </div>
+  <div class="row"><button id="ok" style="flex:1">Lưu &amp; đóng</button></div>
+</dialog>
+
+<script>
+/* ===== CẤU HÌNH ===== */
+const API_URL = "";   // URL Web App của Apps Script (hoặc nhập trong ⚙)
+const EMBED = null;   // dán nội dung paths.geojson: const EMBED = {...};
+let MIN_N = 3, MAX_SPREAD = 2;  // ghi đè bằng sheet cau_hinh khi đồng bộ
+/* ===================== */
+const $ = s => document.querySelector(s);
+const LS = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const SV = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const uid = () => crypto.randomUUID ? crypto.randomUUID() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const COL = {chua_do:'#9aa0a6', thieu:'#f2b705', dat:'#1e9e52', lech_lon:'#d93025'};
+const TXT = {chua_do:'chưa đo', thieu:'thiếu lần đo', dat:'đạt', lech_lon:'lệch lớn'};
+
+let geo = EMBED || LS('geo'), luot = LS('luot') || [], loai = LS('loai') || {}, tq = LS('tq') || {};
+let cuts = LS('cuts') || {}, cq = LS('cq') || {}, fl = LS('fl') || {}, off = LS('off') || 0;
+let API = API_URL || LS('api') || '', pw = LS('pw') || '';
+let routes = [], rmap = {}, segs = [], smap = {}, S = {}, sel = null, selR = null, cutMode = false;
+let vb = {x:0, y:0, w:100, h:100}, busy = false, syncMsg = '';
+
+const save = () => { SV('luot', luot); SV('loai', loai); SV('tq', tq); SV('cuts', cuts); SV('cq', cq); SV('fl', fl); };
+const sg = l => l.chieu === 'len' ? l.goc_do : -l.goc_do;
+const sid = l => l.id_doan || l.id_duong;
+const r1 = x => { const v = Math.sign(x) * Math.round(Math.abs(x) * 10) / 10; return v || 0; };
+const fmt = x => (x > 0 ? '+' : '') + x.toFixed(1);
+
+function stat(id) {
+  const v = luot.filter(l => sid(l) === id && !l.da_xoa).map(sg).sort((a, b) => a - b), n = v.length;
+  if (!n) return {n:0, st:'chua_do', med:null, sp:0};
+  const m = n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2, sp = r1(v[n - 1] - v[0]);
+  return {n, med:r1(m), sp, st: n < MIN_N ? 'thieu' : sp > MAX_SPREAD ? 'lech_lon' : 'dat'};
+}
+
+/* ---------- Dữ liệu tuyến & đoạn ---------- */
+function parse() {
+  const fs = (geo.features || []).filter(f => f.geometry && /LineString/.test(f.geometry.type));
+  let sx = 0, sy = 0, c = 0;
+  fs.forEach(f => (f.geometry.type === 'MultiLineString' ? f.geometry.coordinates.flat() : f.geometry.coordinates).forEach(p => { sx += p[0]; sy += p[1]; c++; }));
+  const lng0 = sx / c, lat0 = sy / c, kx = Math.cos(lat0 * Math.PI / 180) * 111320, ky = 110540;
+  const proj = p => [(p[0] - lng0) * kx, -(p[1] - lat0) * ky];
+  routes = fs.map((f, i) => {
+    const p = f.properties || {}, g = f.geometry;
+    const raw = g.type === 'MultiLineString' ? g.coordinates : [g.coordinates];
+    const parts = raw.map(a => a.map(proj)), pts = [], gap = [];
+    parts.forEach((a, k) => a.forEach((q, j) => { pts.push(q); gap.push(k > 0 && j === 0); }));
+    const cum = [0];
+    for (let j = 1; j < pts.length; j++) cum.push(cum[j - 1] + (gap[j] ? 0 : Math.hypot(pts[j][0] - pts[j-1][0], pts[j][1] - pts[j-1][1])));
+    const tot = cum[cum.length - 1];
+    return {
+      id: p.id_duong || p.id || p.ID || p.Id || 'S' + String(i + 1).padStart(3, '0'),
+      ma: p.ma_duong || p.ma || '', ten: p.ten_duong || p.name || '',
+      len: p.do_dai_m ? +p.do_dai_m : Math.round(tot), tot, pts, gap, cum, ll: raw.flat(),
+      multi: g.type === 'MultiLineString', proj: {lng0, lat0, kx, ky}
+    };
+  });
+  rmap = Object.fromEntries(routes.map(r => [r.id, r]));
+}
+function sub(r, a, b) {
+  const out = [], P = r.pts, C = r.cum; let cur = null;
+  const at = (i, d) => { const L = C[i] - C[i-1], t = L ? (d - C[i-1]) / L : 0; return [P[i-1][0] + (P[i][0] - P[i-1][0]) * t, P[i-1][1] + (P[i][1] - P[i-1][1]) * t]; };
+  for (let i = 1; i < P.length; i++) {
+    if (r.gap[i]) { cur = null; continue; }
+    const s = C[i-1], e = C[i]; if (e <= a || s >= b) continue;
+    const p0 = s >= a ? P[i-1] : at(i, a), p1 = e <= b ? P[i] : at(i, b);
+    if (!cur) { cur = [p0]; out.push(cur); } cur.push(p1);
+  }
+  return out;
+}
+function ptAt(r, d) {
+  for (let i = 1; i < r.pts.length; i++) if (!r.gap[i] && r.cum[i-1] <= d && d <= r.cum[i]) {
+    const L = r.cum[i] - r.cum[i-1], t = L ? (d - r.cum[i-1]) / L : 0;
+    return [r.pts[i-1][0] + (r.pts[i][0] - r.pts[i-1][0]) * t, r.pts[i-1][1] + (r.pts[i][1] - r.pts[i-1][1]) * t];
+  }
+  return r.pts[0];
+}
+function nearestOn(r, x, y) {
+  let best = {dist:1e12, d:0}; const P = r.pts, C = r.cum;
+  for (let i = 1; i < P.length; i++) {
+    if (r.gap[i]) continue;
+    const [ax, ay] = P[i-1], [bx, by] = P[i], vx = bx - ax, vy = by - ay, L = vx * vx + vy * vy;
+    const t = L ? Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / L)) : 0, dd = Math.hypot(x - ax - t * vx, y - ay - t * vy);
+    if (dd < best.dist) best = {dist:dd, d:C[i-1] + t * (C[i] - C[i-1])};
+  }
+  return best;
+}
+function buildSegs() {
+  segs = [];
+  routes.forEach(r => {
+    const c = (cuts[r.id] || []).filter(d => d > 0 && d < r.tot).sort((a, b) => a - b), bd = [0, ...c, r.tot];
+    for (let i = 0; i < bd.length - 1; i++) {
+      const parts = sub(r, bd[i], bd[i+1]);
+      segs.push({id: c.length ? `${r.id}.${i + 1}` : r.id, rid: r.id, a: bd[i], b: bd[i+1], len: bd[i+1] - bd[i], parts, pts: parts.flat()});
+    }
+  });
+  smap = Object.fromEntries(segs.map(s => [s.id, s]));
+  if (sel && !smap[sel]) { const f = segs.find(s => s.rid === selR); sel = f ? f.id : null; }
+}
+function flipOf(s) {
+  if (s.id in fl) return fl[s.id];
+  const m = luot.filter(l => sid(l) === s.id && !l.da_xoa).sort((a, b) => a.thoi_gian < b.thoi_gian ? 1 : -1)[0];
+  return !!m && m.chieu === 'xuong';
+}
+
+/* ---------- Bản đồ ---------- */
+const svg = $('#svg'), g = $('#g'), ov = $('#ov');
+function setVB() {
+  const r = svg.getBoundingClientRect();
+  vb.h = vb.w * (r.height / (r.width || 1));
+  svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  drawOv();
+}
+function fit() {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  routes.forEach(r => r.pts.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }));
+  const r = svg.getBoundingClientRect(), pad = 1.08;
+  const w = Math.max((x1 - x0) * pad, ((y1 - y0) * pad) * r.width / (r.height || 1));
+  vb.w = w || 100; vb.x = (x0 + x1) / 2 - vb.w / 2;
+  vb.h = vb.w * r.height / (r.width || 1); vb.y = (y0 + y1) / 2 - vb.h / 2; setVB();
+}
+function zoom(f, cx, cy) {
+  const r = svg.getBoundingClientRect(), k = vb.w / r.width;
+  const px = vb.x + (cx - r.left) * k, py = vb.y + (cy - r.top) * k;
+  vb.w *= f; const k2 = vb.w / r.width;
+  vb.x = px - (cx - r.left) * k2; vb.y = py - (cy - r.top) * k2; setVB();
+}
+function center(s) {
+  let x = 0, y = 0; s.pts.forEach(p => { x += p[0]; y += p[1]; });
+  vb.x = x / s.pts.length - vb.w / 2; vb.y = y / s.pts.length - vb.h / 2; setVB();
+}
+function draw() {
+  const list = segs.slice().sort((a, b) => (a.id === sel) - (b.id === sel));
+  g.innerHTML = list.map(s => {
+    const d = s.parts.map(p => 'M' + p.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')).join('');
+    return `<g data-id="${s.id}" class="${s.id === sel ? 'sel' : ''}"><path class="hit" d="${d}"/><path class="ln" style="stroke:${COL[S[s.id].st]}" d="${d}"/></g>`;
+  }).join('');
+  drawOv();
+}
+function drawOv() {
+  const f = n => n.toFixed(1); let h = '';
+  routes.forEach(r => (cuts[r.id] || []).forEach(d => { const p = ptAt(r, d); h += `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${f(vb.w / 110)}" fill="#fff" stroke="#d93025" stroke-width="2" style="vector-effect:non-scaling-stroke"/>`; }));
+  const s = smap[sel];
+  if (s && s.pts.length > 1) {
+    const sz = vb.w / 45, pts = s.pts; let tot = 0;
+    for (let i = 1; i < pts.length; i++) tot += Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]);
+    let acc = 0, mx = pts[0][0], my = pts[0][1], dx = 1, dy = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const L = Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]);
+      if (L && acc + L >= tot / 2) { const t = (tot / 2 - acc) / L; dx = (pts[i][0] - pts[i-1][0]) / L; dy = (pts[i][1] - pts[i-1][1]) / L;
+        mx = pts[i-1][0] + (pts[i][0] - pts[i-1][0]) * t; my = pts[i-1][1] + (pts[i][1] - pts[i-1][1]) * t; break; }
+      acc += L;
+    }
+    if (flipOf(s)) { dx = -dx; dy = -dy; }
+    const px = -dy, py = dx;
+    const tip = [mx + dx * sz, my + dy * sz], b1 = [mx - dx * sz * .6 + px * sz * .7, my - dy * sz * .6 + py * sz * .7], b2 = [mx - dx * sz * .6 - px * sz * .7, my - dy * sz * .6 - py * sz * .7];
+    h += `<polygon points="${f(tip[0])},${f(tip[1])} ${f(b1[0])},${f(b1[1])} ${f(b2[0])},${f(b2[1])}" fill="#1a73e8" stroke="#fff" stroke-width="1.5" style="vector-effect:non-scaling-stroke"/>`;
+  }
+  ov.innerHTML = h;
+}
+const P = new Map(); let mv = 0, lastD = 0;
+svg.addEventListener('pointerdown', e => { P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 1) mv = 0; lastD = 0; });
+svg.addEventListener('pointermove', e => {
+  if (!P.has(e.pointerId)) return;
+  const o = P.get(e.pointerId), n = [e.clientX, e.clientY]; P.set(e.pointerId, n);
+  if (P.size === 2) {
+    const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (lastD) zoom(lastD / d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    lastD = d; mv += 10;
+  } else {
+    const k = vb.w / svg.getBoundingClientRect().width, dx = n[0] - o[0], dy = n[1] - o[1];
+    mv += Math.abs(dx) + Math.abs(dy);
+    if (mv > 6) { vb.x -= dx * k; vb.y -= dy * k; setVB(); }
+  }
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => svg.addEventListener(t, e => { P.delete(e.pointerId); lastD = 0; }));
+svg.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, {passive:false});
+svg.addEventListener('click', e => {
+  if (mv > 6) return;
+  if (cutMode) {
+    const r = rmap[selR], b = svg.getBoundingClientRect(), k = vb.w / b.width;
+    const n = nearestOn(r, vb.x + (e.clientX - b.left) * k, vb.y + (e.clientY - b.top) * k);
+    if (n.dist > vb.w / 6) return toast('Chạm gần tuyến đang chọn hơn');
+    return addCut(r.id, n.d);
+  }
+  const t = e.target.closest('[data-id]'); if (t) select(t.dataset.id, false);
+});
+const mid = () => { const r = svg.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+$('#zi').onclick = () => zoom(1 / 1.4, ...mid());
+$('#zo').onclick = () => zoom(1.4, ...mid());
+$('#zf').onclick = fit;
+addEventListener('resize', setVB);
+
+/* ---------- Chọn đoạn ---------- */
+function select(id, pan) {
+  sel = id; const s = smap[id]; selR = s ? s.rid : null; cutMode = false; svg.classList.remove('cut');
+  $('#pick').value = id || '';
+  if (s && pan) center(s);
+  draw(); card();
+}
+$('#pick').onchange = e => select(e.target.value, true);
+
+/* ---------- Cảm biến nghiêng ---------- */
+let buf = [], sensorOn = false, lastShow = 0;
+function onOri(e) {
+  if (e.beta == null || e.gamma == null) return;
+  const b = e.beta * Math.PI / 180, g2 = e.gamma * Math.PI / 180;
+  const t = Math.acos(Math.max(-1, Math.min(1, Math.cos(b) * Math.cos(g2)))) * 180 / Math.PI, now = Date.now();
+  buf.push([now, t]); while (buf.length && now - buf[0][0] > 1000) buf.shift();
+  if (!sensorOn) { sensorOn = true; if (!cutMode) card(); }
+  showTilt();
+}
+function tilt() {
+  if (!sensorOn || buf.length < 5 || Date.now() - buf[buf.length - 1][0] > 1500) return null;
+  const v = buf.map(x => x[1]), m = v.reduce((a, b) => a + b) / v.length;
+  return {m, sd: Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length)};
+}
+function showTilt() {
+  const now = Date.now(); if (now - lastShow < 150) return; lastShow = now;
+  const lv = $('#lv'); if (!lv) return; const t = tilt();
+  if (!t) { lv.textContent = '--.-°'; $('#stab').textContent = 'Chưa có tín hiệu'; return; }
+  lv.textContent = Math.max(0, t.m - off).toFixed(1) + '°';
+  $('#stab').textContent = t.sd > 0.3 ? 'Giữ yên máy…' : '✔ ổn định';
+}
+async function enableSensor() {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      if (await DeviceOrientationEvent.requestPermission() !== 'granted') return toast('Chưa được cấp quyền cảm biến');
+    }
+    removeEventListener('deviceorientation', onOri); addEventListener('deviceorientation', onOri);
+    setTimeout(() => { if (!sensorOn) toast('Thiết bị không có cảm biến – hãy nhập tay'); }, 2000);
+  } catch (e) { toast('Không bật được cảm biến'); }
+}
+setInterval(showTilt, 300);
+
+/* ---------- Thẻ đoạn ---------- */
+function card() {
+  const c = $('#card');
+  if (cutMode) return cutCard(c);
+  const s = smap[sel];
+  if (!s) { c.innerHTML = '<span class="mut">Chạm vào một đoạn trên bản đồ hoặc chọn trong danh sách.</span>'; return; }
+  const r = rmap[s.rid], st = S[s.id], lo = loai[r.id] || 'di_bo', split = (cuts[r.id] || []).length > 0;
+  const ms = luot.filter(l => sid(l) === s.id && !l.da_xoa).sort((a, b) => a.thoi_gian < b.thoi_gian ? 1 : -1);
+  c.innerHTML = `
+  <div class="row"><b style="font-size:18px">${s.id}</b>
+    <span class="mut" style="flex:1">${r.ten ? r.ten + ' · ' : ''}${Math.round(s.len)} m${split ? ` (${Math.round(s.a)}–${Math.round(s.b)} m)` : ''}</span>
+    <button id="ct">${lo === 'di_bo' ? '🚶 đi bộ' : '🚗 hỗn hợp'}</button></div>
+  <div class="row"><button id="rot">⟲ Xoay chiều</button><button id="cutb">✂ Chia đoạn</button></div>
+  <div style="font-weight:600;color:${COL[st.st]}">${TXT[st.st]} · ${st.n} lần${st.n ? ` · độ dốc ${fmt(st.med)}° · lệch ${st.sp}°` : ''}</div>
+  <div class="mut">Mũi tên xanh = hướng ĐI LÊN dốc. Sai thì bấm ⟲ Xoay chiều. Đặt máy nằm phẳng, màn hình hướng lên, trên mặt đường (hoặc thanh thẳng).</div>
+  <div class="row"><div id="live"><div id="lv">--.-°</div><div id="stab" class="mut"></div></div>
+    <div style="display:flex;flex-direction:column;gap:6px;flex:1">
+      ${sensorOn ? '' : '<button id="sens">📱 Bật cảm biến</button>'}
+      <button id="cal">Cân 0° (máy nằm trên mặt phẳng ngang)</button>
+      <input id="ang" inputmode="decimal" placeholder="hoặc nhập tay (°)" autocomplete="off" style="width:100%"></div></div>
+  <div class="row"><button class="big" id="okb">✔ OK · LẤY SỐ ĐO</button></div>
+  <div class="row"><select id="pos"><option value="">Vị trí</option><option value="dau">Đầu</option><option value="giua">Giữa</option><option value="cuoi">Cuối</option></select><input id="note" placeholder="Ghi chú (tùy chọn)"></div>
+  <div id="cl">${ms.map(l => `<div class="m"><span>${l.thoi_gian.slice(5, 16).replace('T', ' ')} · <b>${fmt(sg(l))}°</b> ${l.vi_tri || ''} ${l.ghi_chu ? '· ' + l.ghi_chu : ''} ${l.sync ? '' : '⏳'}</span><button data-del="${l.id_luot}">✕</button></div>`).join('')}</div>`;
+  $('#ct').onclick = () => { const v = lo === 'di_bo' ? 'hon_hop' : 'di_bo'; loai[r.id] = v; tq[r.id] = v; save(); card(); sync(); };
+  $('#rot').onclick = () => { fl[s.id] = !flipOf(s); save(); drawOv(); toast('Đã xoay mũi tên (hướng đi lên)'); };
+  $('#cutb').onclick = () => { cutMode = true; svg.classList.add('cut'); card(); drawOv(); };
+  $('#okb').onclick = measure;
+  $('#cal').onclick = () => { const t = tilt(); if (!t) return toast('Chưa có tín hiệu cảm biến'); if (t.m > 5) return toast('Máy chưa nằm phẳng (lệch ' + t.m.toFixed(1) + '°)'); off = t.m; SV('off', off); toast('Đã cân 0° (bù ' + off.toFixed(1) + '°)'); };
+  if ($('#sens')) $('#sens').onclick = enableSensor;
+  c.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const l = luot.find(x => x.id_luot === b.dataset.del); if (l) { l.da_xoa = true; l.dsync = false; save(); refresh(); sync(); } });
+  showTilt();
+}
+function measure() {
+  const s = smap[sel]; if (!s) return; let a; const m = $('#ang').value.trim();
+  if (m) a = parseFloat(m.replace(',', '.'));
+  else {
+    const t = tilt();
+    if (!t) return toast('Chưa có tín hiệu cảm biến – bấm "Bật cảm biến" hoặc nhập tay');
+    if (t.sd > 1) return toast('Máy đang rung – giữ yên rồi bấm lại');
+    a = Math.max(0, t.m - off);
+  }
+  if (!(a >= 0 && a <= 45)) { bad('#ang'); return toast('Góc phải từ 0 đến 45°'); }
+  const f = flipOf(s); fl[s.id] = f;
+  luot.push({id_luot: uid(), thoi_gian: new Date().toISOString(), id_duong: s.rid, id_doan: s.id, goc_do: Math.round(a * 10) / 10, chieu: f ? 'xuong' : 'len', vi_tri: $('#pos').value, nguoi_do: '', ghi_chu: $('#note').value.trim(), da_xoa: false, sync: false, dsync: false});
+  save(); refresh(); sync(); if (navigator.vibrate) navigator.vibrate(30);
+  toast('Đã lưu ' + a.toFixed(1) + '°');
+}
+
+/* ---------- Chia đoạn ---------- */
+function cutCard(c) {
+  const r = rmap[selR], cs = (cuts[r.id] || []).slice().sort((a, b) => a - b);
+  const hasM = luot.some(l => l.id_duong === r.id && !l.da_xoa);
+  c.innerHTML = `
+  <div class="row"><b style="font-size:18px">✂ Chia ${r.id}</b><span class="mut" style="flex:1">dài ${Math.round(r.tot)} m</span><button id="cdone">Xong</button></div>
+  <div class="mut">Chạm lên bản đồ gần điểm muốn cắt, hoặc đứng tại điểm đó và bấm “Cắt tại vị trí tôi”. Mỗi điểm cắt cách nhau và cách đầu/cuối tối thiểu 10 m.${hasM ? ' <b>Lưu ý: số đo đã có của tuyến này thuộc đoạn cũ nên không tính vào các đoạn mới (vẫn được giữ lại). Nên chia trước khi đo.</b>' : ''}</div>
+  <div class="row"><button id="cgps">📍 Cắt tại vị trí tôi</button>${cs.length ? '<button id="cclr">Gộp lại thành 1 đoạn</button>' : ''}</div>
+  <div>${cs.map(d => `<div class="m"><span>✂ tại ${d} m</span><button data-cd="${d}">✕</button></div>`).join('') || '<span class="mut">Chưa có điểm cắt.</span>'}</div>`;
+  $('#cdone').onclick = () => { cutMode = false; svg.classList.remove('cut'); const f = segs.find(x => x.rid === selR); select(f ? f.id : null, false); };
+  $('#cgps').onclick = () => {
+    if (!navigator.geolocation) return toast('Thiết bị không có GPS');
+    navigator.geolocation.getCurrentPosition(p => { const [x, y] = toXY(p.coords.latitude, p.coords.longitude), n = nearestOn(r, x, y);
+      if (n.dist > 40) return toast('Bạn cách tuyến ' + Math.round(n.dist) + ' m – chưa cắt'); addCut(r.id, n.d); }, () => toast('Không lấy được vị trí'), {enableHighAccuracy: true, timeout: 10000});
+  };
+  if ($('#cclr')) $('#cclr').onclick = () => { setCuts(r.id, []); };
+  c.querySelectorAll('[data-cd]').forEach(b => b.onclick = () => setCuts(r.id, cs.filter(d => d !== +b.dataset.cd)));
+}
+function setCuts(rid, arr) { cuts[rid] = arr; cq[rid] = arr; save(); refresh(); sync(); }
+function addCut(rid, d) {
+  d = Math.round(d); const r = rmap[rid], cs = cuts[rid] || [];
+  if (d < 10 || d > r.tot - 10 || cs.some(x => Math.abs(x - d) < 10)) return toast('Điểm cắt quá gần đầu/cuối hoặc điểm cắt khác (≥10 m)');
+  setCuts(rid, cs.concat(d).sort((a, b) => a - b)); toast('Đã cắt tại ' + d + ' m');
+}
+const toXY = (lat, lng) => { const k = routes[0].proj; return [(lng - k.lng0) * k.kx, -(lat - k.lat0) * k.ky]; };
+
+/* ---------- Làm mới / tiến độ ---------- */
+function refresh() {
+  buildSegs(); S = {}; segs.forEach(s => S[s.id] = stat(s.id));
+  const cnt = {chua_do:0, thieu:0, dat:0, lech_lon:0}; segs.forEach(s => cnt[S[s.id].st]++);
+  $('#bar i').style.width = (100 * cnt.dat / (segs.length || 1)) + '%';
+  const pend = luot.filter(l => !l.sync || (l.da_xoa && !l.dsync)).length + Object.keys(tq).length + Object.keys(cq).length;
+  $('#prog').textContent = `Đạt ${cnt.dat}/${segs.length} đoạn · thiếu ${cnt.thieu} · lệch lớn ${cnt.lech_lon} · chưa đo ${cnt.chua_do} · chờ đồng bộ ${pend}${syncMsg ? ' · ' + syncMsg : ''}`;
+  $('#pick').innerHTML = '<option value="">— Chọn đoạn —</option>' + segs.map(s => `<option>${s.id}</option>`).join(''); $('#pick').value = sel || '';
+  $('#todo').innerHTML = segs.filter(s => S[s.id].st !== 'dat').slice(0, 60).map(s => `<button data-id="${s.id}" style="border-color:${COL[S[s.id].st]}">${s.id}</button>`).join('');
+  draw(); card();
+}
+$('#todo').onclick = e => { const b = e.target.closest('[data-id]'); if (b) select(b.dataset.id, true); };
+
+/* ---------- Đồng bộ Google Sheets ---------- */
+async function sync() {
+  if (!API || !pw) { syncMsg = API ? 'chưa nhập mật khẩu' : 'chưa cấu hình đồng bộ'; return refresh(); }
+  if (busy) return; busy = true;
+  try {
+    const add = luot.filter(l => !l.sync), del = luot.filter(l => l.sync && l.da_xoa && !l.dsync).map(l => l.id_luot), sent = {...tq}, sc = JSON.parse(JSON.stringify(cq));
+    if (add.length || del.length || Object.keys(sent).length || Object.keys(sc).length) {
+      const r = await fetch(API, {method:'POST', body: JSON.stringify({pw, add, del, type: sent, cuts: sc})}).then(x => x.json());
+      if (!r.ok) throw r.err;
+      add.forEach(l => l.sync = true); luot.forEach(l => { if (del.includes(l.id_luot)) l.dsync = true; });
+      Object.keys(sent).forEach(k => { if (tq[k] === sent[k]) delete tq[k]; });
+      Object.keys(sc).forEach(k => { if (JSON.stringify(cq[k]) === JSON.stringify(sc[k])) delete cq[k]; });
+    }
+    const s = await fetch(API + '?pw=' + encodeURIComponent(pw)).then(x => x.json());
+    if (!s.ok) throw s.err;
+    const have = new Map(luot.map(l => [l.id_luot, l]));
+    s.luot.forEach(x => { const l = have.get(x.id_luot);
+      if (l) { if (x.da_xoa) { l.da_xoa = true; l.dsync = true; } }
+      else luot.push({...x, goc_do: +x.goc_do, id_doan: x.id_doan || x.id_duong, da_xoa: !!x.da_xoa, sync: true, dsync: !!x.da_xoa}); });
+    Object.entries(s.loai || {}).forEach(([k, v]) => { if (!(k in tq) && v) loai[k] = v; });
+    Object.entries(s.cuts || {}).forEach(([k, v]) => { if (!(k in cq)) cuts[k] = v; });
+    if (+s.min) MIN_N = +s.min; if (+s.max) MAX_SPREAD = +s.max;
+    syncMsg = 'đã đồng bộ ' + new Date().toTimeString().slice(0, 5);
+  } catch (e) { syncMsg = e === 'auth' ? 'sai mật khẩu' : 'chưa đồng bộ được'; }
+  busy = false; save(); refresh();
+}
+$('#syn').onclick = sync;
+addEventListener('online', sync); setInterval(sync, 30000);
+
+/* ---------- Gần tôi ---------- */
+$('#near').onclick = () => {
+  if (!navigator.geolocation) return toast('Thiết bị không có GPS');
+  navigator.geolocation.getCurrentPosition(p => {
+    const [x, y] = toXY(p.coords.latitude, p.coords.longitude); let best = null, bn = {dist:1e12};
+    routes.forEach(r => { const n = nearestOn(r, x, y); if (n.dist < bn.dist) { bn = n; best = r; } });
+    const s = best && segs.find(q => q.rid === best.id && bn.d >= q.a && bn.d <= q.b + 1e-6);
+    if (s) { select(s.id, true); toast(`Gần nhất: ${s.id} (${Math.round(bn.dist)} m)`); }
+  }, () => toast('Không lấy được vị trí'), {enableHighAccuracy: true, timeout: 10000});
+};
+
+/* ---------- Xuất CSV ---------- */
+const esc = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+function dl(name, rows) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(esc).join(',')).join('\r\n')], {type:'text/csv'}));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function agg(r) {
+  const ss = segs.filter(s => s.rid === r.id && S[s.id].n), n = ss.reduce((a, s) => a + S[s.id].n, 0);
+  if (!ss.length) return {n: 0, med: '', sp: ''};
+  const w = ss.reduce((a, s) => a + s.len, 0), m = ss.reduce((a, s) => a + S[s.id].med * s.len, 0) / w, md = ss.map(s => S[s.id].med);
+  return {n, med: r1(m), sp: r1(Math.max(...md) - Math.min(...md))};
+}
+$('#x1').onclick = () => dl('tuyen_duong_do_doc.csv', [['id_duong', 'do_doc_do', 'loai_tuyen', 'so_lan_do', 'do_lech']].concat(routes.map(r => { const a = agg(r); return [r.id, a.med, loai[r.id] || 'di_bo', a.n, a.sp]; })));
+$('#x4').onclick = () => dl('doan_duong_do_doc.csv', [['id_doan', 'id_duong', 'tu_m', 'den_m', 'do_dai_m', 'do_doc_do', 'so_lan_do', 'do_lech']].concat(segs.map(s => { const t = S[s.id]; return [s.id, s.rid, Math.round(s.a), Math.round(s.b), Math.round(s.len), t.n ? t.med : '', t.n, t.n ? t.sp : '']; })));
+$('#x2').onclick = () => dl('luot_do.csv', [['id_luot', 'thoi_gian', 'id_duong', 'goc_do', 'chieu', 'do_doc_co_dau', 'vi_tri', 'nguoi_do', 'ghi_chu', 'da_xoa', 'id_doan']].concat(luot.map(l => [l.id_luot, l.thoi_gian, l.id_duong, l.goc_do, l.chieu, sg(l), l.vi_tri, l.nguoi_do, l.ghi_chu, l.da_xoa ? 'TRUE' : '', sid(l)])));
+$('#x3').onclick = () => dl('tuyen.csv', [['id_duong', 'ma_duong', 'ten_duong', 'do_dai_m', 'lng_dau', 'lat_dau', 'lng_cuoi', 'lat_cuoi', 'loai_tuyen']].concat(routes.map(r => { const a = r.ll[0], b = r.ll[r.ll.length - 1]; return [r.id, r.ma, r.ten, r.len, a[0], a[1], b[0], b[1], loai[r.id] || '']; })));
+
+/* ---------- Cài đặt ---------- */
+$('#cfg').onclick = () => { $('#api').value = API; $('#pw').value = pw; $('#dlg').showModal(); };
+$('#ok').onclick = () => { API = $('#api').value.trim(); pw = $('#pw').value; SV('api', API); SV('pw', pw); $('#dlg').close(); sync(); };
+$('#gf').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { geo = JSON.parse(t); SV('geo', geo); start(); $('#dlg').close(); toast('Đã nạp dữ liệu tuyến'); } catch (x) { toast('File GeoJSON không hợp lệ'); } }); };
+
+function bad(s) { const e = $(s); if (!e) return; e.style.outline = '2px solid #d93025'; e.focus(); setTimeout(() => e.style.outline = '', 2500); }
+let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(tt); tt = setTimeout(() => t.style.display = 'none', 3000); }
+
+function start() { parse(); refresh(); fit(); sync(); }
+if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission !== 'function') addEventListener('deviceorientation', onOri);
+if (geo) start(); else { $('#card').innerHTML = '<b>Chưa có dữ liệu tuyến.</b> Mở ⚙ và nạp paths.geojson (hoặc dán vào hằng EMBED trong file).'; }
+</script>
+</body>
+</html>
